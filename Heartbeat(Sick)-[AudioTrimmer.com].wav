@@ -1,0 +1,167 @@
+/**
+ * This class handles the random events, main loop, player options, days survived, and warning for doing the same thing.
+ */
+
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.UnsupportedAudioFileException;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.util.Scanner;
+import java.util.Random;
+
+public class Game {
+    private VirtualPet pet;
+    private int daysSurvived;
+    private int lastAction;
+    private int repeatCount;
+    private static final int WIN_DAYS = 20;
+    private static final int REPEAT_WARNING_THRESHOLD = 3;
+    private static final int REPEAT_PENALTY = 5;
+
+    private Scanner scanner;
+
+    public Game() {
+        this.daysSurvived = 0;
+        this.lastAction = -1;
+        this.repeatCount = 0;
+        this.scanner = new Scanner(System.in);
+    }
+
+    // Start a New Game
+    public void startNewGame() throws UnsupportedAudioFileException, LineUnavailableException, IOException {
+        System.out.println("Give your pet a name:");
+        String name = scanner.nextLine();
+        pet = new VirtualPet(name);
+        gameLoop();
+    }
+
+    // Load a Saved Game
+    public void loadGame() throws IOException, UnsupportedAudioFileException, LineUnavailableException {
+        pet = SaveManager.loadGame();
+        if (pet != null) {
+            daysSurvived = SaveManager.getDaysSurvived();
+            gameLoop();
+        } else {
+            System.out.println("Failed to load game. Starting a new game instead.");
+            startNewGame();
+        }
+    }
+
+    // Main Game Loop
+    private void gameLoop() throws UnsupportedAudioFileException, LineUnavailableException, IOException {
+        while (true) {
+            pet.displayStatus();
+            System.out.println("""
+                    
+                    What would you like to do:
+                    1. Feed
+                    2. Play
+                    3. Sleep
+                    4. Save Game
+                    5. Exit Game
+                    """);
+
+            int choice = getValidInput();
+
+            handleUserChoice(choice);
+
+            if (daysSurvived >= WIN_DAYS) {
+                System.out.println("🎉 Congratulations! You successfully cared for " + pet.getName() + " for " + WIN_DAYS + " days and won the game!");
+                break;
+            }
+        }
+    }
+
+    // Handle Player Choices
+    private void handleUserChoice(int choice) throws UnsupportedAudioFileException, LineUnavailableException, IOException {
+        if (choice == lastAction) {
+            repeatCount++;
+        } else {
+            repeatCount = 1;
+            lastAction = choice;
+        }
+
+        if (repeatCount >= REPEAT_WARNING_THRESHOLD) {
+            System.out.println("⚠️ Warning: " + pet.getName() + " is getting bored of doing the same thing!");
+            applyRepetitionPenalty();
+        }
+
+        switch (choice) {
+            case 1 -> {
+                pet.feed();
+                SoundManager.playSound("Sound/514814__viorusmaster__cat_eating-[AudioTrimmer.com].wav");
+                endDay();
+            }
+            case 2 -> {
+                pet.play();
+                SoundManager.playSound("Sound/366692__jone_oost__dog-with-ball-[AudioTrimmer.com].wav");
+                endDay();
+            }
+            case 3 -> {
+                pet.sleep();
+                SoundManager.playSound("Sound/559252__jcmunera1__lulu_snorting-[AudioTrimmer.com].wav");
+                endDay();
+            }
+            case 4 -> SaveManager.saveGame(pet, daysSurvived);
+            case 5 -> {
+                System.out.println("Goodbye! Thanks for playing!");
+                System.exit(0);
+            }
+            default -> System.out.println("Invalid choice. Try again.");
+        }
+    }
+
+    // Apply Penalty for Boredom
+    private void applyRepetitionPenalty() {
+        int newHappiness = Math.max(0, pet.getHappiness() - REPEAT_PENALTY);
+        pet.setHappiness(newHappiness);
+        System.out.println("😞 " + pet.getName() + " is losing happiness due to boredom!");
+    }
+
+    // End the Day
+    private void endDay() {
+        daysSurvived++;
+        System.out.println("🌙 Day " + daysSurvived + " completed!");
+    }
+
+    // Validate Input
+    private int getValidInput() {
+        while (!scanner.hasNextInt()) {
+            System.out.println("Please enter a valid number:");
+            scanner.next();
+        }
+        return scanner.nextInt();
+    }
+
+    // Random events
+    private void randomEvent() {
+        Random rand = new Random();
+
+        int chance = rand.nextInt(100);
+
+        if (chance < 30) {  // 30% chance for an event
+
+            int eventType = rand.nextInt(4);
+
+            switch (eventType) {
+                case 0 -> {
+                    System.out.println(pet.getName() + " found a new toy! Happiness increased!");
+                    pet.setHappiness(Math.min(100, pet.getHappiness() + 10));
+                }
+                case 1 -> {
+                    System.out.println("🤒 Oh no! " + pet.getName() + " caught a cold... Energy decreased!");
+                    pet.setEnergy(Math.max(0, pet.getEnergy() - 10));
+                }
+                case 2 -> {
+                    System.out.println("🥪 " + pet.getName() + " stole your sandwich and isn't hungry anymore!");
+                    pet.setHunger(Math.max(0, pet.getHunger() - 10));
+                }
+                case 3 -> {
+                    System.out.println("🪙 " + pet.getName() + " found a shiny coin!");
+
+                }
+            }
+        }
+    }
+
+}
